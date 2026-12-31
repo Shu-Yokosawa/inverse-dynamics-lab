@@ -4,6 +4,8 @@
 
 現在は計画段階。モデル取得、環境構築、実験、エージェントの自動実行はまだ行っていない。
 
+タスクと進捗は [GitHub Issues](https://github.com/Shu-Yokosawa/inverse-dynamics-lab/issues) で管理する。[全体の進捗 #9](https://github.com/Shu-Yokosawa/inverse-dynamics-lab/issues/9) から各作業の前提と完了条件を確認できる。最初の作業は [G1 右腕のモデルと依存環境の固定 #1](https://github.com/Shu-Yokosawa/inverse-dynamics-lab/issues/1)。
+
 ## 最初の実験
 
 **右手に取り付けたおもりの質量と、肘の粘性摩擦を見分けられるか。**
