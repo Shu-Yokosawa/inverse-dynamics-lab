@@ -9,10 +9,13 @@ Linux x86_64、CPython 3.12.3、uv を使う。リポジトリのルートで次
 ```bash
 uv sync --locked
 uv run --locked python g1_model.py
+uv run --locked python check_dynamics.py
 uv run --locked python -m pytest -q
 ```
 
 変換先は `.cache/g1/right_arm.urdf`。生成だけなら Python 標準ライブラリで動く。入力はリポジトリに同梱している。[右腕7軸の一覧](models/g1/right_arm.csv) と [モデルの前提・再取得の手順](docs/g1.md) を参照。
+
+`check_dynamics.py` は [MuJoCo と Pinocchio の照合](docs/dynamics.md) を行い、33姿勢での最大誤差と合否を JSON で出力する。
 
 タスクと進捗は [GitHub Issues](https://github.com/Shu-Yokosawa/inverse-dynamics-lab/issues) で管理する。[全体の進捗 #9](https://github.com/Shu-Yokosawa/inverse-dynamics-lab/issues/9) から各作業の前提と完了条件を確認できる。
 
