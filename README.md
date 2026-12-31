@@ -2,15 +2,25 @@
 
 双腕マニピュレータの動きを実機ログから再現し、シミュレーションと実機のずれを小さくする。質量、重心、慣性テンソル、関節摩擦を推定し、**同定に使わなかった動作のトルクと軌道をどれだけ正確に予測できるか**でモデルを選ぶ。
 
-現在は計画段階。モデル取得、環境構築、実験、エージェントの自動実行はまだ行っていない。
+## G1 右腕モデルを生成する
 
-タスクと進捗は [GitHub Issues](https://github.com/Shu-Yokosawa/inverse-dynamics-lab/issues) で管理する。[全体の進捗 #9](https://github.com/Shu-Yokosawa/inverse-dynamics-lab/issues/9) から各作業の前提と完了条件を確認できる。最初の作業は [G1 右腕のモデルと依存環境の固定 #1](https://github.com/Shu-Yokosawa/inverse-dynamics-lab/issues/1)。
+Linux x86_64、CPython 3.12.3、uv を使う。リポジトリのルートで次を実行する。
+
+```bash
+uv sync --locked
+uv run --locked python g1_model.py
+uv run --locked python -m pytest -q
+```
+
+変換先は `.cache/g1/right_arm.urdf`。生成だけなら Python 標準ライブラリで動く。入力はリポジトリに同梱している。[右腕7軸の一覧](models/g1/right_arm.csv) と [モデルの前提・再取得の手順](docs/g1.md) を参照。
+
+タスクと進捗は [GitHub Issues](https://github.com/Shu-Yokosawa/inverse-dynamics-lab/issues) で管理する。[全体の進捗 #9](https://github.com/Shu-Yokosawa/inverse-dynamics-lab/issues/9) から各作業の前提と完了条件を確認できる。
 
 ## 最初の実験
 
 **右手に取り付けたおもりの質量と、肘の粘性摩擦を見分けられるか。**
 
-[Unitree G1 の公式モデル一覧](https://github.com/unitreerobotics/unitree_ros/blob/master/robots/g1_description/README.md)から、手指なし・左右各7軸の [g1_29dof_mode_11.urdf](https://github.com/unitreerobotics/unitree_ros/blob/master/robots/g1_description/g1_29dof_mode_11.urdf) を第一候補とする。ここでの入手性はモデルの公開を指す。実機の購入や機種は未定。
+[Unitree G1 の公式モデル一覧](https://github.com/unitreerobotics/unitree_ros/blob/master/robots/g1_description/README.md)から、可動指なし・左右各7軸の [g1_29dof_mode_11.urdf](models/g1/g1_29dof_mode_11.urdf) を使用する。実機の購入や機種は未定。
 
 1. 胴体を世界座標に固定し、右腕7軸だけを可動にする。手先に形状と取付位置が既知のおもりを加え、肘の粘性を変えた仮想実機を作る。
 2. 複数の姿勢保持と往復運動を行う。推定器には公称モデル、観測、取付条件だけを渡す。おもりの質量と粘性の変更量は採点側が保持する。

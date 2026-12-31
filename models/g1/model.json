@@ -1,0 +1,17 @@
+{
+  "repository": "unitreerobotics/unitree_ros",
+  "revision": "247d4bb35c692b82bd83e39a9ef710d6747c9c53",
+  "path": "robots/g1_description/g1_29dof_mode_11.urdf",
+  "source_sha256": "ff09761eaa7ba796bbfbbf9d7c0dd48fcc41c001aa3622f122eebb782bad3629",
+  "license_sha256": "84aac59fd3246e3ddc49d1387644e8fcf43b0def4f0b9fe687f372e90446df2d",
+  "fixed_sha256": "d5b1b48d22045e10a56347f76ace7218f38c6ebc0588e2130f15de6fe4e83d92",
+  "active": [
+    "right_shoulder_pitch_joint",
+    "right_shoulder_roll_joint",
+    "right_shoulder_yaw_joint",
+    "right_elbow_joint",
+    "right_wrist_roll_joint",
+    "right_wrist_pitch_joint",
+    "right_wrist_yaw_joint"
+  ]
+}

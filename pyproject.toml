@@ -1,0 +1,16 @@
+[project]
+name = "inverse-dynamics-lab"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "mujoco>=3.3,<4",
+    "numpy>=2,<3",
+    "pin>=3.7,<5",
+    "scipy>=1.14,<2",
+]
+
+[dependency-groups]
+dev = ["pytest>=8,<10"]
+
+[tool.uv]
+environments = ["sys_platform == 'linux' and platform_machine == 'x86_64'"]
