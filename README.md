@@ -76,6 +76,14 @@ uv run --locked python inverse_study.py
 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 uv run --locked python mpc_study.py
 ```
 
+## MPC の指令が適用期限に間に合うかを調べる
+
+[指令の遅延と適用時刻の検証](docs/deadline.md) では、同期方式と PD 指令を先に準備する方式を同じ高速軌道で比較する。遅着した解の破棄と、到着まで直前のトルクを保持した場合の追従誤差を確認できる。
+
+```bash
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 uv run --locked python deadline_study.py
+```
+
 ## 速度ノイズ・トルク遅延・欠測の影響を測る
 
 [M2 の観測実験](docs/observation-study.md) では真の加速度を推定側から隠し、観測速度の中心差分と Savitzky–Golay 法を比較する。下記の実験ループと同じ登録済みデータを使う。
