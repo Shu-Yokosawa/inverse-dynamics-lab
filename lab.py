@@ -50,7 +50,7 @@ def _worker(urdf, cfg, directory, *, dataset=False):
         if dataset:
             from pid_dataset import generate
 
-            generate(urdf, cfg["seed"], directory / "export", directory)
+            generate(urdf, cfg["seed"], directory / "export", directory, small=cfg["small"])
             return
 
         from g1_trial import simulate
@@ -127,7 +127,7 @@ def run(source, runs_dir, *, replay=False):
     return 0 if manifest["reason"] == "completed" else 1
 
 
-def dataset(repeat_from):
+def dataset(repeat_from, small=False):
     """Publish only completed training and validation observations."""
     start = datetime.now(UTC)
     run_id = "pid-" + start.strftime("%Y%m%dT%H%M%S") + "-" + uuid4().hex[:10]
@@ -153,9 +153,11 @@ def dataset(repeat_from):
                 raise ValueError("model hash mismatch")
             seed = json.loads(truth_file.read_bytes())["seed"]
             manifest["repeat_of"] = prior["id"]
+            small = prior.get("small", False)
         else:
             seed = secrets.randbits(128)
-        simulate_with_timeout(urdf, {"seed": seed, "timeout_s": 60}, private, dataset=True)
+        manifest["small"] = small
+        simulate_with_timeout(urdf, {"seed": seed, "timeout_s": 60, "small": small}, private, dataset=True)
         for name in ("truth.json", "diagnostics.json", "final/index.json",
                      "export/train/index.json", "export/validation/index.json", "checks/static.npz"):
             key = name.removeprefix("export/")
@@ -188,11 +190,13 @@ def main():
     compare.add_argument("reference", type=Path)
     compare.add_argument("candidate", type=Path)
     generate = commands.add_parser("dataset", help="generate isolated G1 PID data splits")
-    generate.add_argument("--repeat-from", type=Path, metavar="SCORING_DIR",
-                          help="reuse the private seed from an earlier generation")
+    source = generate.add_mutually_exclusive_group()
+    source.add_argument("--repeat-from", type=Path, metavar="SCORING_DIR",
+                        help="reuse the private seed and scale from an earlier generation")
+    source.add_argument("--small", action="store_true", help="use 1% of the standard perturbations")
     args = parser.parse_args()
     if args.command == "dataset":
-        return dataset(args.repeat_from)
+        return dataset(args.repeat_from, args.small)
     if args.command == "compare":
         try:
             result = record.compare(record.load_run(args.reference), record.load_run(args.candidate))

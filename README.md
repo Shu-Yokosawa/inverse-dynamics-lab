@@ -29,7 +29,7 @@ uv run --locked python lab.py compare "$first" "$second"
 
 右腕を0.5秒間シミュレーションし、時刻・角度・速度・加速度・入力トルクの最大絶対誤差を比較する。記録は `runs/` 配下の試行ごとに保存する。[記録形式と再現手順](docs/trials.md) を参照。
 
-## 最初の同定実験
+## 付加質量と粘性の同定実験
 
 **右手に取り付けたおもりの質量と、肘の粘性摩擦を見分けられるか。**
 
@@ -39,6 +39,8 @@ cat "scoring/${out##*/}/diagnostics.json"
 ```
 
 このコマンドは採点担当が実行する。PID で4条件の保持・往復運動と静止対照を生成し、訓練軌道の感度を検査する。推定側には `$out/train/` だけを渡す。[データの分割と再生成手順](docs/pid-dataset.md) を参照。
+
+推定側で `uv run --locked python identify.py train delta.json` を実行する。採点側は差分を読み込み、未使用軌道のトルクと0.5秒ずつの角度再生を比較する。[推定・採点の手順と結果](docs/m1-evaluation.md) を参照。
 
 [Unitree G1 の公式モデル一覧](https://github.com/unitreerobotics/unitree_ros/blob/master/robots/g1_description/README.md)から、可動指なし・左右各7軸の [g1_29dof_mode_11.urdf](models/g1/g1_29dof_mode_11.urdf) を使用する。実機の購入や機種は未定。
 

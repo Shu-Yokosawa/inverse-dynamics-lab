@@ -43,9 +43,9 @@ def read_config(path: Path) -> dict:
     return cfg
 
 
-def observations(directory: Path, cfg: dict) -> dict:
+def read_arrays(path: Path, cfg: dict) -> dict:
     try:
-        archive = np.load(directory / "observations.npz", allow_pickle=False)
+        archive = np.load(path, allow_pickle=False)
         if not isinstance(archive, np.lib.npyio.NpzFile):
             raise ValueError("expected an NPZ archive")
         with archive:
@@ -63,6 +63,11 @@ def observations(directory: Path, cfg: dict) -> dict:
         raise ValueError("simulation time must be strictly increasing")
     if not np.allclose(t, np.arange(cfg["steps"]) * cfg["dt_s"], rtol=1e-11, atol=1e-14):
         raise ValueError("simulation time does not match dt_s")
+    return arrays
+
+
+def observations(directory: Path, cfg: dict) -> dict:
+    arrays = read_arrays(directory / "observations.npz", cfg)
     if not np.array_equal(arrays["q"][0], cfg["q0"]) or np.any(arrays["dq"][0]):
         raise ValueError("initial state mismatch")
     return arrays

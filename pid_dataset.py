@@ -65,9 +65,13 @@ def save_trial(dest, name, obs):
     return digest(path)
 
 
-def generate(urdf: bytes, seed: int, public: Path, private: Path):
+def generate(urdf: bytes, seed: int, public: Path, private: Path, *, small=False):
     """Only train/ and validation/ are exported. No final scores are computed."""
     truth = cases(seed)
+    if small:
+        for params in truth.values():
+            params["mass_kg"] *= 0.01
+            params["viscosity_Nms"] *= 0.01
     write_json(private / "truth.json", {"seed": seed, "cases": truth})
     schema = {
         "dt_s": DT, "steps": round(2.5 / DT), "units": UNITS,
