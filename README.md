@@ -19,6 +19,15 @@ uv run --locked python -m pytest -q
 
 タスクと進捗は [GitHub Issues](https://github.com/Shu-Yokosawa/inverse-dynamics-lab/issues) で管理する。[全体の進捗 #9](https://github.com/Shu-Yokosawa/inverse-dynamics-lab/issues/9) から各作業の前提と完了条件を確認できる。
 
+## G1 双腕で左右の荷重を同定する
+
+[固定胴体14軸の実験](docs/bimanual.md) では、静止時の保持トルクから左右の追加質量を推定し、左単独・右単独・同時動作でトルク予測を検証する。無荷重時と片手だけに荷重を付けた場合を比較し、左右の取り違えも検査する。
+
+```bash
+uv run --locked python bimanual_model.py --mode both
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 uv run --locked python bimanual_study.py
+```
+
 ## 多軸回転から手先の慣性テンソルを推定する
 
 [慣性6成分の同定と物理整合性の検査](docs/payload-inertia.md) では、静止姿勢から推定した質量・重心を固定し、球と直方体の回転運動から慣性を推定する。保存した推定値を URDF に反映し、別の軌道で検証する。半陰的 Euler の記録では、次の速度サンプルを使う前進差分を `--alignment` で確認できる。

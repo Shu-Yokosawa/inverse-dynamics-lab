@@ -1,0 +1,23 @@
+{
+  "active": [
+    "left_shoulder_pitch_joint",
+    "left_shoulder_roll_joint",
+    "left_shoulder_yaw_joint",
+    "left_elbow_joint",
+    "left_wrist_roll_joint",
+    "left_wrist_pitch_joint",
+    "left_wrist_yaw_joint",
+    "right_shoulder_pitch_joint",
+    "right_shoulder_roll_joint",
+    "right_shoulder_yaw_joint",
+    "right_elbow_joint",
+    "right_wrist_roll_joint",
+    "right_wrist_pitch_joint",
+    "right_wrist_yaw_joint"
+  ],
+  "sha256": {
+    "left": "bc7d3522034797816bde145cd8fc940ce76cf844339f267a19073026dfc0d36f",
+    "right": "d5b1b48d22045e10a56347f76ace7218f38c6ebc0588e2130f15de6fe4e83d92",
+    "both": "7b112a5b9b21c4aba0bc28474b033ae3d12f8147b831868bee339ccca834f26a"
+  }
+}
