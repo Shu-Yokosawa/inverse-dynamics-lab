@@ -19,6 +19,14 @@ uv run --locked python -m pytest -q
 
 タスクと進捗は [GitHub Issues](https://github.com/Shu-Yokosawa/inverse-dynamics-lab/issues) で管理する。[全体の進捗 #9](https://github.com/Shu-Yokosawa/inverse-dynamics-lab/issues/9) から各作業の前提と完了条件を確認できる。
 
+## 静止姿勢から手先の質量と重心 XYZ を推定する
+
+[手先の重心推定](docs/payload-com.md) では、8姿勢の関節角と保持トルクから手先に取り付けた球の質量と重心を求める。重心を固定して質量だけを合わせた場合と、別の動作で予測精度を比較する。必要な観測は実行時に生成する。
+
+```bash
+uv run --locked python com_study.py
+```
+
 ## 手先質量・粘性・クーロン摩擦を同時に推定する
 
 [G1 右肘の摩擦同定](docs/coulomb.md) では、新しい仮想実機の観測を生成し、従来の2変数モデルとクーロン摩擦を加えた3変数モデルを同じ軌道で比較する。既存の実験ログは不要。
