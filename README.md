@@ -19,6 +19,15 @@ uv run --locked python -m pytest -q
 
 タスクと進捗は [GitHub Issues](https://github.com/Shu-Yokosawa/inverse-dynamics-lab/issues) で管理する。[全体の進捗 #9](https://github.com/Shu-Yokosawa/inverse-dynamics-lab/issues/9) から各作業の前提と完了条件を確認できる。
 
+## PID と MIT モードで重力補償を比較する
+
+[G1 右腕の制御比較](docs/mit-control.md) では、積分と重力補償を切った PID と MIT の等価性、重力補償の有無、公称モデルと同定モデルの差を調べる。登録済みの仮想実機を再現できる採点環境で実行する。
+
+```bash
+uv run --locked python control_study.py standard
+uv run --locked python control_study.py small
+```
+
 ## 速度ノイズ・トルク遅延・欠測の影響を測る
 
 [M2 の観測実験](docs/observation-study.md) では真の加速度を推定側から隠し、観測速度の中心差分と Savitzky–Golay 法を比較する。下記の実験ループと同じ登録済みデータを使う。

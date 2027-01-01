@@ -12,18 +12,23 @@ KI = np.array([40, 34, 8, 20, 0.5, 3.5, 1])
 KD = np.array([6, 5, 0.8, 1.8, 0.03, 0.2, 0.065])
 
 
-def _controller(nominal, dt_s, effort):
-    gravity = mj.MjData(nominal)
+def _controller(nominal, dt_s, effort, *, ki=KI, compensate=True):
+    gravity = mj.MjData(nominal) if compensate else None
     integral = np.zeros(7)
 
     def command(q, dq, target, target_velocity):
         # This separate model always has zero velocity, so bias is gravity only.
-        gravity.qpos[:] = q
-        mj.mj_step1(nominal, gravity)
+        bias = 0.0
+        if gravity is not None:
+            gravity.qpos[:] = q
+            mj.mj_step1(nominal, gravity)
+            if gravity.warning.number.any():
+                raise ValueError("nominal model warning")
+            bias = gravity.qfrc_bias
         error = target - q
-        requested = gravity.qfrc_bias + KP * error + KI * integral + KD * (target_velocity - dq)
-        if gravity.warning.number.any() or not np.isfinite(requested).all():
-            raise ValueError("invalid PID torque or nominal model warning")
+        requested = bias + KP * error + ki * integral + KD * (target_velocity - dq)
+        if not np.isfinite(requested).all():
+            raise ValueError("invalid PID torque")
         applied = np.clip(requested, -effort, effort)
         # Freeze only the integrators that would drive saturation further.
         integral[:] += dt_s * np.where((requested - applied) * error > 0, 0, error)
@@ -33,7 +38,8 @@ def _controller(nominal, dt_s, effort):
 
 
 def simulate(plant_urdf: bytes, nominal_urdf: bytes, viscosity: float,
-             q_ref: np.ndarray, dq_ref: np.ndarray, dt_s: float) -> dict[str, np.ndarray]:
+             q_ref: np.ndarray, dq_ref: np.ndarray, dt_s: float, *,
+             controller_factory=_controller) -> dict[str, np.ndarray]:
     """Return pre-integration samples. tau excludes the plant's passive elbow drag."""
     if not np.isfinite([viscosity, dt_s]).all() or viscosity < 0 or dt_s <= 0:
         raise ValueError("invalid viscosity or timestep")
@@ -56,7 +62,7 @@ def simulate(plant_urdf: bytes, nominal_urdf: bytes, viscosity: float,
     if (not np.isfinite([lower, upper, velocity, effort]).all() or np.any(lower >= upper)
             or np.any(velocity <= 0) or np.any(effort <= 0)):
         raise ValueError("invalid joint limits")
-    command = _controller(nominal, dt_s, effort)
+    command = controller_factory(nominal, dt_s, effort.copy())
     plant.opt.integrator = mj.mjtIntegrator.mjINT_EULER
     plant.opt.timestep = dt_s
     data = mj.MjData(plant)
@@ -78,7 +84,12 @@ def simulate(plant_urdf: bytes, nominal_urdf: bytes, viscosity: float,
         if data.ncon or data.nefc:
             raise ValueError(f"contact or constraint at step {i}")
         time[i], q[i], dq[i] = data.time, data.qpos, data.qvel
-        requested[i], tau[i] = command(q[i], dq[i], q_ref[i], dq_ref[i])
+        demand, applied = command(q[i], dq[i], q_ref[i], dq_ref[i])
+        if (np.shape(demand) != (7,) or np.shape(applied) != (7,)
+                or not np.isfinite([demand, applied]).all()
+                or not np.array_equal(applied, np.clip(demand, -effort, effort))):
+            raise ValueError(f"invalid controller torque at step {i}")
+        requested[i], tau[i] = demand, applied
         data.qfrc_applied[:] = tau[i]
         data.qfrc_applied[3] -= viscosity * dq[i, 3]
         mj.mj_step2(plant, data)
