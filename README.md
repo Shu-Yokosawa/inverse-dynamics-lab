@@ -19,7 +19,17 @@ uv run --locked python -m pytest -q
 
 タスクと進捗は [GitHub Issues](https://github.com/Shu-Yokosawa/inverse-dynamics-lab/issues) で管理する。[全体の進捗 #9](https://github.com/Shu-Yokosawa/inverse-dynamics-lab/issues/9) から各作業の前提と完了条件を確認できる。
 
-## 最初の実験
+## 画面なしで試行を記録・再現する
+
+```bash
+first=$(uv run --locked python lab.py run experiments/g1_smoke.json) &&
+second=$(uv run --locked python lab.py replay "$first") &&
+uv run --locked python lab.py compare "$first" "$second"
+```
+
+右腕を0.5秒間シミュレーションし、時刻・角度・速度・加速度・入力トルクの最大絶対誤差を比較する。記録は `runs/` 配下の試行ごとに保存する。[記録形式と再現手順](docs/trials.md) を参照。
+
+## 最初の同定実験
 
 **右手に取り付けたおもりの質量と、肘の粘性摩擦を見分けられるか。**
 

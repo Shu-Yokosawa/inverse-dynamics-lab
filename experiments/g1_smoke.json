@@ -1,0 +1,18 @@
+{
+  "experiment": "g1_smoke_v1",
+  "seed": 20270101,
+  "steps": 250,
+  "dt_s": 0.002,
+  "timeout_s": 10,
+  "joint_names": [
+    "right_shoulder_pitch_joint",
+    "right_shoulder_roll_joint",
+    "right_shoulder_yaw_joint",
+    "right_elbow_joint",
+    "right_wrist_roll_joint",
+    "right_wrist_pitch_joint",
+    "right_wrist_yaw_joint"
+  ],
+  "q0": [0, 0, 0, 0, 0, 0, 0],
+  "units": {"time": "s", "q": "rad", "dq": "rad/s", "ddq": "rad/s^2", "tau": "N*m"}
+}
