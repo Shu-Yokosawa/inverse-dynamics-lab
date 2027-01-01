@@ -19,6 +19,15 @@ uv run --locked python -m pytest -q
 
 タスクと進捗は [GitHub Issues](https://github.com/Shu-Yokosawa/inverse-dynamics-lab/issues) で管理する。[全体の進捗 #9](https://github.com/Shu-Yokosawa/inverse-dynamics-lab/issues/9) から各作業の前提と完了条件を確認できる。
 
+## 速度ノイズ・トルク遅延・欠測の影響を測る
+
+[M2 の観測実験](docs/observation-study.md) では真の加速度を推定側から隠し、観測速度の中心差分と Savitzky–Golay 法を比較する。下記の実験ループと同じ登録済みデータを使う。
+
+```bash
+uv run --locked python observation_study.py small
+uv run --locked python observation_study.py standard
+```
+
 ## 訓練軌道を自動で比較する
 
 [Issue #6 のローカル実験ループ](docs/experiment-loop.md) は、両軌道・低速のみ・高速のみの3条件を検証データで比較し、各結果を再現してから次へ進む。登録したデータが手元にある環境で次のように実行する。
