@@ -39,8 +39,10 @@ def _controller(nominal, dt_s, effort, *, ki=KI, compensate=True):
 
 def simulate(plant_urdf: bytes, nominal_urdf: bytes, viscosity: float,
              q_ref: np.ndarray, dq_ref: np.ndarray, dt_s: float, *,
-             controller_factory=_controller) -> dict[str, np.ndarray]:
+             controller_factory=_controller, coulomb_Nm: float = 0.0) -> dict[str, np.ndarray]:
     """Return pre-integration samples. tau excludes the plant's passive elbow drag."""
+    if type(coulomb_Nm) not in (float, int) or not np.isfinite(coulomb_Nm) or coulomb_Nm < 0:
+        raise ValueError("invalid Coulomb friction")
     if not np.isfinite([viscosity, dt_s]).all() or viscosity < 0 or dt_s <= 0:
         raise ValueError("invalid viscosity or timestep")
     if (q_ref.ndim != 2 or q_ref.shape[1] != 7 or len(q_ref) == 0
@@ -92,6 +94,8 @@ def simulate(plant_urdf: bytes, nominal_urdf: bytes, viscosity: float,
         requested[i], tau[i] = demand, applied
         data.qfrc_applied[:] = tau[i]
         data.qfrc_applied[3] -= viscosity * dq[i, 3]
+        if coulomb_Nm:
+            data.qfrc_applied[3] -= coulomb_Nm * np.tanh(dq[i, 3] / 0.05)
         mj.mj_step2(plant, data)
         ddq[i] = data.qacc
         check_state(i + 1)

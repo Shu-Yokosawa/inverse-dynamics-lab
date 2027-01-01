@@ -19,6 +19,14 @@ uv run --locked python -m pytest -q
 
 タスクと進捗は [GitHub Issues](https://github.com/Shu-Yokosawa/inverse-dynamics-lab/issues) で管理する。[全体の進捗 #9](https://github.com/Shu-Yokosawa/inverse-dynamics-lab/issues/9) から各作業の前提と完了条件を確認できる。
 
+## 手先質量・粘性・クーロン摩擦を同時に推定する
+
+[G1 右肘の摩擦同定](docs/coulomb.md) では、新しい仮想実機の観測を生成し、従来の2変数モデルとクーロン摩擦を加えた3変数モデルを同じ軌道で比較する。既存の実験ログは不要。
+
+```bash
+uv run --locked python coulomb_study.py
+```
+
 ## 開ループ再生での関節限界を調べる
 
 [0.5秒再生の診断](docs/replay-limits.md) では、通常条件の訓練・検証データを使って手先荷重と肘の粘性の影響を分ける。登録済みの観測がある環境で実行する。
