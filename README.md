@@ -21,10 +21,10 @@ uv run --locked python -m pytest -q
 
 ## 多軸回転から手先の慣性テンソルを推定する
 
-[慣性6成分の同定と物理整合性の検査](docs/payload-inertia.md) では、静止姿勢から推定した質量・重心を固定し、球と直方体の回転運動から慣性を推定する。保存した推定値を URDF に反映し、別の軌道で検証する。
+[慣性6成分の同定と物理整合性の検査](docs/payload-inertia.md) では、静止姿勢から推定した質量・重心を固定し、球と直方体の回転運動から慣性を推定する。保存した推定値を URDF に反映し、別の軌道で検証する。半陰的 Euler の記録では、次の速度サンプルを使う前進差分を `--alignment` で確認できる。
 
 ```bash
-uv run --locked python inertia_study.py
+uv run --locked python inertia_study.py --alignment
 ```
 
 ## 静止姿勢から手先の質量と重心 XYZ を推定する

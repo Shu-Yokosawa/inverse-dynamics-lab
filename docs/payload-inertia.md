@@ -6,7 +6,8 @@
 
 ```bash
 uv sync --locked
-uv run --locked python -m pytest -q tests/test_inertia_fit.py tests/test_inertia_study.py
+uv run --locked python -m pytest -q tests/test_inertia_fit.py tests/test_inertia_study.py tests/test_inertia_timing.py
+uv run --locked python inertia_study.py --alignment
 uv run --locked python inertia_study.py
 ```
 
@@ -41,4 +42,20 @@ uv run --locked python inertia_study.py
 
 `rows` は補正前後の相対フロベニウス誤差、成分ごとの符号付き誤差、主慣性、無効窓を含む。`summary.noisy.within_case_sd_kg_m2` は同じ荷重の5シード内の標本標準偏差。形状と質量の違いを含む群全体のばらつきと区別する。雑音条件の判定は参考値で、主条件と理想対照の全件で採用基準を満たすかを判定する。
 
-事前基準、再現結果と採否は [Issue #13](https://github.com/Shu-Yokosawa/inverse-dynamics-lab/issues/13) に記録する。
+## 積分前のトルクと加速度を同じ時刻で比較する
+
+引数なしのコマンドは [Issue #13](https://github.com/Shu-Yokosawa/inverse-dynamics-lab/issues/13) の中心差分と理想対照を再現する。今回のシミュレータの記録から慣性を推定するときは、[Issue #14](https://github.com/Shu-Yokosawa/inverse-dynamics-lab/issues/14) の `--alignment` を使い、前進差分の結果を参照する。
+
+トルク、関節速度 v、加速度 a は積分前のサンプル i に対応する。半陰的 Euler では刻み h ごとに速度を次の式で更新する。
+
+```text
+v[i+1] = v[i] + h a[i]
+前進差分   (v[i+1] − v[i])   / h    = a[i]
+中心差分   (v[i+1] − v[i-1]) / (2h) = (a[i] + a[i-1]) / 2
+```
+
+中心差分では前ステップの加速度も含まれる。この誤差が回帰の残差に入り、推定値を変える。前進差分はこの更新式に対応したオフラインの復元方法で、次の速度サンプルが必要になる。実機の速度ノイズ、遅延、異なる積分方式にそのまま適用できるかは未検証。
+
+時刻比較では訓練用の観測と有効時刻を固定し、両差分で同じ乱数のトルク雑音を使う。差分推定側では記録された加速度を読み込まない。全候補が確定してから採点側で加速度の最大絶対誤差と RMS を算出する。中心差分と隣接加速度の平均の差が 1e-8 rad/s² を超える場合は記録との不整合として中断する。
+
+新しい検証軌道は肩から順に 0.85、0.55、1.05、0.95、1.75、1.25、1.55 Hz。両差分の結果は `summary.central` と `summary.forward`、時刻の照合は `acceleration_rad_s2` に保存する。前進差分の無雑音条件で元の基準を満たし、補正が不要で、加速度の最大絶対誤差が 1e-8 rad/s² 以下なら、この記録方式での採用候補とする。

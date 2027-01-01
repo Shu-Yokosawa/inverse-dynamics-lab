@@ -12,14 +12,26 @@ import inertia_fit
 import observation
 
 
+ESTIMATED = ("central", "forward")
+
+
 def load(path, source):
     with np.load(path, allow_pickle=False) as archive:
+        if source in ESTIMATED and "ddq" in archive.files:
+            raise ValueError("estimated acceleration must not receive ddq")
         obs = dict(archive)
-    if source == "central":
-        return observation.reconstruct(obs, "clean", "central", np.random.default_rng(0))
+    margin = observation.WINDOW // 2
+    if source in ESTIMATED:
+        # Retain exactly the clean #7 centers for both estimates, even at the edges.
+        result = observation.reconstruct(obs, "clean", "central", np.random.default_rng(0))
+        if source == "forward":
+            i = margin + np.arange(len(result["time"]))
+            result["ddq"] = (obs["dq"][i + 1] - obs["dq"][i]) / observation.DT
+            if not np.isfinite(result["ddq"]).all():
+                raise ValueError("nonfinite forward acceleration")
+        return result
     if source != "ideal" or set(obs) != {"time", "q", "dq", "ddq", "tau"}:
         raise ValueError("unexpected acceleration input")
-    margin = observation.WINDOW // 2
     return {key: values[margin:-margin] for key, values in obs.items()}
 
 
@@ -33,7 +45,7 @@ def fit_all(source):
             payload = com_fit.fit(urdf, data["q"], data["tau"])["free"]
         inputs = [load(folder / name, source) for name in ("a.npz", "b.npz")]
         fits = {source: inertia_fit.fit(urdf, payload, inputs)}
-        if source == "central":
+        if source in ESTIMATED:
             for seed in range(5):
                 trials = []
                 for j, obs in enumerate(inputs):

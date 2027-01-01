@@ -45,7 +45,8 @@ def test_com_to_tensor_to_reloaded_model(tmp_path):
     assert result["sphere"]["angle_rad"] is None and result["sphere"]["invalid_windows"]
 
 
-def test_central_worker_does_not_see_validation_or_acceleration(tmp_path, monkeypatch):
+@pytest.mark.parametrize("method", ["central", "forward"])
+def test_worker_does_not_see_validation_or_acceleration(tmp_path, monkeypatch, method):
     folder = tmp_path / "train/case_0"
     folder.mkdir(parents=True)
     np.savez(folder / "static.npz", q=com_study.POSES, tau=com_study.POSES)
@@ -60,14 +61,14 @@ def test_central_worker_does_not_see_validation_or_acceleration(tmp_path, monkey
 
     def inspect(command, *, cwd, **kwargs):
         root = Path(cwd)
-        assert command[-1] == "central"
+        assert command[-1] == method
         for name in ("inertia_study.py", "inertia_score.py", "truth.json", "validation"):
             assert not (root / name).exists()
         for name in ("a", "b"):
             path = root / "train/case_0" / f"{name}.npz"
             with np.load(path) as inputs:
                 assert set(inputs.files) == {"q", "dq", "time", "tau"}
-            central = inertia_trial.load(path, "central")
+            central = inertia_trial.load(path, method)
             ideal = inertia_trial.load(folder / path.name, "ideal")
             np.testing.assert_array_equal(central["time"], ideal["time"])
             np.testing.assert_allclose(central["ddq"], 1)
@@ -76,10 +77,30 @@ def test_central_worker_does_not_see_validation_or_acceleration(tmp_path, monkey
 
     monkeypatch.setattr(subprocess, "run", inspect)
     with pytest.raises(ValueError, match="incomplete cases"):
-        study.train(tmp_path, hashes, ("case_0",), "central", time.monotonic() + 10)
+        study.train(tmp_path, hashes, ("case_0",), method, time.monotonic() + 10)
     (folder / "a.npz").write_bytes(b"changed")
     with pytest.raises(ValueError, match="hash mismatch"):
-        study.train(tmp_path, hashes, ("case_0",), "central", time.monotonic() + 10)
+        study.train(tmp_path, hashes, ("case_0",), method, time.monotonic() + 10)
+
+
+def test_alignment_scores_same_centers_and_new_motion(tmp_path):
+    n = 70
+    dt = pid_dataset.DT
+    a = np.tile(np.arange(n, dtype=float)[:, None], (1, 7))
+    v = np.vstack([np.zeros((1, 7)), np.cumsum(dt * a[:-1], axis=0)])
+    obs = dict(time=np.arange(n) * dt, q=np.zeros_like(a), dq=v, ddq=a, tau=np.zeros_like(a))
+    value = pid_dataset.save_trial(tmp_path / "train/test", "a", obs)
+    errors = study.acceleration_errors(tmp_path, {"train/test/a.npz": value})
+    assert errors["central"]["rms"] == pytest.approx(0.5)
+    assert errors["central_vs_midpoint"]["max_abs"] < 1e-10
+    assert errors["forward"]["max_abs"] < 1e-10
+    obs["ddq"][30, 0] += 1.
+    value = pid_dataset.save_trial(tmp_path / "train/test", "a", obs)
+    with pytest.raises(ValueError, match="inconsistent acceleration time grid"):
+        study.acceleration_errors(tmp_path, {"train/test/a.npz": value})
+    q, _ = study.reference("alignment")
+    for key in ("a", "b", "validation"):
+        assert not np.array_equal(q, study.reference(key)[0])
 
 
 @pytest.mark.parametrize("bad", [

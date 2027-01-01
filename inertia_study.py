@@ -1,5 +1,7 @@
-"""Generate and score the G1 hand payload inertia study (Issue #13)."""
+"""Generate and score the G1 hand payload inertia studies (#13 and #14)."""
 
+import argparse
+import io
 import json
 import signal
 import subprocess
@@ -22,6 +24,7 @@ import experiment_loop as loop
 import g1_model
 import inertia_score
 import lab
+import observation
 import pid_dataset
 import pid_trial
 from observation_study import strip_acceleration
@@ -34,6 +37,7 @@ FREQUENCIES = {
     "a": [0.5, 0.8, 0.7, 1.1, 1.6, 1.3, 1.9],
     "b": [0.9, 0.6, 1.2, 0.8, 1.1, 1.8, 1.4],
     "validation": [0.65, 0.95, 0.55, 1.25, 1.45, 1.05, 1.65],
+    "alignment": [0.85, 0.55, 1.05, 0.95, 1.75, 1.25, 1.55],
 }
 
 
@@ -96,7 +100,7 @@ def generate(urdf, labels, folder):
 
 
 def train(folder, hashes, case_ids, source, deadline):
-    if source not in ("ideal", "central"):
+    if source not in ("ideal", "central", "forward"):
         raise ValueError("unknown acceleration source")
     with tempfile.TemporaryDirectory(prefix="inertia-fit-") as temp:
         root = Path(temp)
@@ -111,7 +115,7 @@ def train(folder, hashes, case_ids, source, deadline):
                 raw = loop.read_regular(folder, name)
                 if sha256(raw).hexdigest() != hashes[name]:
                     raise ValueError("observation hash mismatch")
-                if source == "central" and motion != "static":
+                if source != "ideal" and motion != "static":
                     raw = strip_acceleration(raw)
                 (root / name).write_bytes(raw)
         proc = subprocess.run(
@@ -122,7 +126,7 @@ def train(folder, hashes, case_ids, source, deadline):
         )
     result = json.loads(proc.stdout, object_pairs_hook=loop.unique_keys)
     loop.fingerprint(result)
-    expected = {"ideal"} if source == "ideal" else {"central", *(f"noisy_{i}" for i in range(5))}
+    expected = {"ideal"} if source == "ideal" else {source, *(f"noisy_{i}" for i in range(5))}
     if set(result) != set(case_ids):
         raise ValueError("incomplete cases")
     for fits in result.values():
@@ -133,14 +137,59 @@ def train(folder, hashes, case_ids, source, deadline):
     return result
 
 
-def experiment(folder, report, deadline):
+def acceleration_errors(folder, hashes):
+    """Scorer only. Use the pre-step accelerations after all candidates are frozen."""
+    errors = {"central": [], "forward": [], "central_vs_midpoint": []}
+    margin = observation.WINDOW // 2
+    for name, expected in hashes.items():
+        if not name.startswith("train/") or name.endswith("/static.npz"):
+            continue
+        raw = loop.read_regular(folder, name)
+        if sha256(raw).hexdigest() != expected:
+            raise ValueError("observation hash mismatch")
+        with np.load(io.BytesIO(raw), allow_pickle=False) as obs:
+            v, a = obs["dq"], obs["ddq"]
+        i = np.arange(margin, len(v) - margin)
+        central = (v[i + 1] - v[i - 1]) / (2 * pid_dataset.DT)
+        forward = (v[i + 1] - v[i]) / pid_dataset.DT
+        errors["central"].append(central - a[i])
+        errors["forward"].append(forward - a[i])
+        errors["central_vs_midpoint"].append(central - 0.5 * (a[i] + a[i - 1]))
+    metrics = {name: {"max_abs": float(np.max(np.abs(values))),
+                      "rms": float(np.sqrt(np.mean(np.square(values))))}
+               for name, values in errors.items()}
+    if not metrics["central_vs_midpoint"]["max_abs"] <= 1e-8:
+        raise ValueError("inconsistent acceleration time grid")
+    return metrics
+
+
+def alignment_summary(rows, acceleration):
+    # Apply the unchanged #13 gates independently to the two differentiation methods.
+    result = {}
+    for method, noisy in (("central", "noisy"), ("forward", "forward_noisy")):
+        names = {method: "central", noisy: "noisy", "ideal": "ideal"}
+        subset = [{**row, "source": names[row["source"]]} for row in rows if row["source"] in names]
+        stats = inertia_score.summarize(subset)
+        result[method] = {"clean": stats["central"], "noisy": stats["noisy"],
+                          "passes_original_gates": stats["candidate"]}
+        result["ideal"] = stats["ideal"]
+    result["candidate"] = (result["forward"]["passes_original_gates"]
+                           and result["forward"]["clean"]["corrected"] == 0
+                           and acceleration["forward"]["max_abs"] <= 1e-8)
+    return result
+
+
+def experiment(folder, report, deadline, *, alignment=False):
     urdf = g1_model.prepare()
     labels = cases()
     hashes = generate(urdf, labels, folder)
     report["observations"] = hashes
     estimates = {}
-    for source in ("central", "ideal"):
+    sources = ("central", "ideal", "forward") if alignment else ("central", "ideal")
+    for source in sources:
         for case, fits in train(folder, hashes, tuple(labels), source, deadline).items():
+            if source == "forward":
+                fits = {("forward_" + k if k.startswith("noisy_") else k): v for k, v in fits.items()}
             estimates.setdefault(case, {}).update(fits)
     for fits in estimates.values():
         if any(fit["payload"] != fits["central"]["payload"] for fit in fits.values()):
@@ -151,31 +200,36 @@ def experiment(folder, report, deadline):
     frozen = json.loads(path.read_bytes(), object_pairs_hook=loop.unique_keys)
     if frozen != estimates:
         raise ValueError("estimate reload failed")
+    if alignment:
+        report["acceleration_rad_s2"] = acceleration_errors(folder, hashes)
+    motion = "alignment" if alignment else "validation"
+    report["validation_hz"] = FREQUENCIES[motion]
     rows = []
     for case, (mass, shape) in labels.items():
         model, actual = plant(urdf, mass, shape)
-        obs = simulate(model, urdf, "validation")
+        obs = simulate(model, urdf, motion)
         hashes[f"validation/{case}.npz"] = pid_dataset.save_trial(folder / "validation", case, obs)
         for key, fit in frozen[case].items():
             loop.remaining(deadline)
-            source, _, seed = key.partition("_")
+            source, seed = key.rsplit("_", 1) if "_" in key else (key, None)
             metrics = inertia_score.evaluate(urdf, fit, actual, obs)
             rows.append({"case": case, "geometry": shape, "mass_kg": mass,
                          "actual_kg_m2": actual.tolist(), "source": source,
                          "seed": int(seed) if seed else None, **metrics})
     report["rows"] = rows
-    report["summary"] = inertia_score.summarize(rows)
+    report["summary"] = (alignment_summary(rows, report["acceleration_rad_s2"])
+                         if alignment else inertia_score.summarize(rows))
     report["results_sha256"] = loop.fingerprint([hashes, frozen, rows])
     loop.remaining(deadline)
 
 
-def run():
+def run(*, alignment=False):
     start = time.monotonic()
     folder = loop.ROOT / "scoring" / ("inertia-" + uuid4().hex[:12])
     if folder.parent.is_symlink():
         raise loop.Stop("forbidden_input")
     folder.mkdir(mode=0o700, parents=True)
-    report = {"issue": 13, "started_utc": datetime.now(UTC).isoformat(),
+    report = {"issue": 14 if alignment else 13, "started_utc": datetime.now(UTC).isoformat(),
               "completed": False, **lab.provenance()}
     for name in (*WORKER, "inertia_study.py", "inertia_score.py", "pid_trial.py", "pid_dataset.py",
                  "com_study.py", "com_score.py", "score.py", "experiment_loop.py",
@@ -189,7 +243,7 @@ def run():
     previous = signal.signal(signal.SIGALRM, timeout)
     try:
         signal.alarm(SECONDS)
-        experiment(folder, report, start + SECONDS)
+        experiment(folder, report, start + SECONDS, alignment=alignment)
         report["completed"] = True
     except (loop.Stop, subprocess.SubprocessError, OSError, ValueError, RuntimeError, KeyError) as exc:
         report["error"] = str(exc)
@@ -203,7 +257,9 @@ def run():
 
 
 if __name__ == "__main__":
-    path, result = run()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--alignment", action="store_true", help="compare central and forward differences (#14)")
+    path, result = run(alignment=parser.parse_args().alignment)
     print(path)
     if not result["completed"]:
         sys.exit(result["error"])
