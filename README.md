@@ -33,6 +33,13 @@ uv run --locked python lab.py compare "$first" "$second"
 
 **右手に取り付けたおもりの質量と、肘の粘性摩擦を見分けられるか。**
 
+```bash
+out=$(uv run --locked python lab.py dataset) &&
+cat "scoring/${out##*/}/diagnostics.json"
+```
+
+このコマンドは採点担当が実行する。PID で4条件の保持・往復運動と静止対照を生成し、訓練軌道の感度を検査する。推定側には `$out/train/` だけを渡す。[データの分割と再生成手順](docs/pid-dataset.md) を参照。
+
 [Unitree G1 の公式モデル一覧](https://github.com/unitreerobotics/unitree_ros/blob/master/robots/g1_description/README.md)から、可動指なし・左右各7軸の [g1_29dof_mode_11.urdf](models/g1/g1_29dof_mode_11.urdf) を使用する。実機の購入や機種は未定。
 
 1. 胴体を世界座標に固定し、右腕7軸だけを可動にする。手先に形状と取付位置が既知のおもりを加え、肘の粘性を変えた仮想実機を作る。
