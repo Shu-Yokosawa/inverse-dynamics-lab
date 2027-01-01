@@ -60,6 +60,14 @@ uv run --locked python control_study.py standard
 uv run --locked python control_study.py small
 ```
 
+## 同定した手先荷重で逆動力学補償を試す
+
+[G1 右腕の閉ループ比較](docs/inverse-control.md) では、同じ経路を低速・高速で追従し、重力補償と逆動力学補償を公称・同定モデルで比較する。訓練用の観測から生成するため、過去の実験ログがなくても実行できる。
+
+```bash
+uv run --locked python inverse_study.py
+```
+
 ## 速度ノイズ・トルク遅延・欠測の影響を測る
 
 [M2 の観測実験](docs/observation-study.md) では真の加速度を推定側から隠し、観測速度の中心差分と Savitzky–Golay 法を比較する。下記の実験ループと同じ登録済みデータを使う。
