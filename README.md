@@ -19,6 +19,17 @@ uv run --locked python -m pytest -q
 
 タスクと進捗は [GitHub Issues](https://github.com/Shu-Yokosawa/inverse-dynamics-lab/issues) で管理する。[全体の進捗 #9](https://github.com/Shu-Yokosawa/inverse-dynamics-lab/issues/9) から各作業の前提と完了条件を確認できる。
 
+## 訓練軌道を自動で比較する
+
+[Issue #6 のローカル実験ループ](docs/experiment-loop.md) は、両軌道・低速のみ・高速のみの3条件を検証データで比較し、各結果を再現してから次へ進む。登録したデータが手元にある環境で次のように実行する。
+
+```bash
+uv run --locked python experiment_loop.py small
+uv run --locked python experiment_loop.py standard
+```
+
+通常条件の `standard` は角度の評価保留を終了コード2で通知する。入力は Git 管理外の `runs/` にある登録済みの訓練・検証データ。新しいクローンだけでは実行できない。
+
 ## 画面なしで試行を記録・再現する
 
 ```bash
