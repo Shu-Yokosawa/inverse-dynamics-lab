@@ -19,6 +19,14 @@ uv run --locked python -m pytest -q
 
 タスクと進捗は [GitHub Issues](https://github.com/Shu-Yokosawa/inverse-dynamics-lab/issues) で管理する。[全体の進捗 #9](https://github.com/Shu-Yokosawa/inverse-dynamics-lab/issues/9) から各作業の前提と完了条件を確認できる。
 
+## 開ループ再生での関節限界を調べる
+
+[0.5秒再生の診断](docs/replay-limits.md) では、通常条件の訓練・検証データを使って手先荷重と肘の粘性の影響を分ける。登録済みの観測がある環境で実行する。
+
+```bash
+uv run --locked python replay_limits.py
+```
+
 ## PID と MIT モードで重力補償を比較する
 
 [G1 右腕の制御比較](docs/mit-control.md) では、積分と重力補償を切った PID と MIT の等価性、重力補償の有無、公称モデルと同定モデルの差を調べる。登録済みの仮想実機を再現できる採点環境で実行する。
