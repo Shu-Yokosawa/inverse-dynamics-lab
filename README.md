@@ -68,6 +68,14 @@ uv run --locked python control_study.py small
 uv run --locked python inverse_study.py
 ```
 
+## 制約付き MPC と逆動力学補償を比較する
+
+[G1 右腕の MPC 実験](docs/mpc.md) では、10 ms 先までの関節角・角速度・トルクを制約し、2 ms ごとに指令を更新する。通常の軌道追従に加え、トルク上限を下げた場合と、解が使えず PD 制御に切り替える場合を検証する。
+
+```bash
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 uv run --locked python mpc_study.py
+```
+
 ## 速度ノイズ・トルク遅延・欠測の影響を測る
 
 [M2 の観測実験](docs/observation-study.md) では真の加速度を推定側から隠し、観測速度の中心差分と Savitzky–Golay 法を比較する。下記の実験ループと同じ登録済みデータを使う。

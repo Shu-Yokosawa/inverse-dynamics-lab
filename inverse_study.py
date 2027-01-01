@@ -130,7 +130,8 @@ def summarize(rows):
     return {"passed": passed, "violations": violations, **summary}
 
 
-def experiment(folder, report, deadline):
+def prepare_cases(folder, report, deadline):
+    """Freeze the same training-only estimates before either C3 or C4 evaluation."""
     urdf = g1_model.prepare()
     report["nominal_sha256"] = sha256(urdf).hexdigest()
     labels = inertia_study.cases()
@@ -141,6 +142,11 @@ def experiment(folder, report, deadline):
     path = folder / "estimates.json"
     path.write_text(json.dumps(estimates, indent=2, allow_nan=False) + "\n")
     report["estimates_sha256"] = digest(path)
+    return urdf, labels, estimates
+
+
+def experiment(folder, report, deadline):
+    urdf, labels, estimates = prepare_cases(folder, report, deadline)
     robot = pin.buildModelFromXML(urdf.decode())
     for speed in DURATIONS:
         q, dq, ddq = reference(speed)
@@ -175,32 +181,36 @@ def experiment(folder, report, deadline):
                 })
     report.pop("current")
     report["summary"] = summarize(report["trials"])
-    report["results_sha256"] = loop.fingerprint([hashes, estimates, report["trials"], report["summary"]])
+    report["results_sha256"] = loop.fingerprint([report["observations"], estimates, report["trials"], report["summary"]])
     loop.remaining(deadline)
 
 
 def run():
+    return run_study("inverse", 15, SECONDS, experiment)
+
+
+def run_study(prefix, issue, seconds, evaluate, extra_files=()):
     start = time.monotonic()
-    folder = loop.ROOT / "scoring" / ("inverse-" + uuid4().hex[:12])
+    folder = loop.ROOT / "scoring" / (prefix + "-" + uuid4().hex[:12])
     if folder.parent.is_symlink():
         raise loop.Stop("forbidden_input")
     folder.mkdir(mode=0o700, parents=True)
-    report = {"issue": 15, "started_utc": datetime.now(UTC).isoformat(),
+    report = {"issue": issue, "started_utc": datetime.now(UTC).isoformat(),
               "completed": False, "timing_ms": {}, "trials": [], **lab.provenance()}
     for name in (*inertia_study.WORKER, "inertia_study.py", "inertia_score.py", "pid_trial.py",
                  "pid_dataset.py", "com_study.py", "com_score.py", "score.py", "experiment_loop.py",
                  "observation_study.py", "excitation.py", "control_study.py", "mit_control.py",
-                 "inverse_control.py", "inverse_study.py"):
+                 "inverse_control.py", "inverse_study.py", *extra_files):
         report["sha256"][name] = digest(loop.ROOT / name)
     report["packages"].update({key: version(key) for key in ("pin", "scipy")})
 
     def timeout(*_):
-        raise TimeoutError("inverse dynamics study timed out")
+        raise TimeoutError(f"{prefix} study timed out")
 
     previous = signal.signal(signal.SIGALRM, timeout)
     try:
-        signal.alarm(SECONDS)
-        experiment(folder, report, start + SECONDS)
+        signal.alarm(seconds)
+        evaluate(folder, report, start + seconds)
         report["completed"] = True
     except (loop.Stop, subprocess.SubprocessError, OSError, ValueError, RuntimeError, KeyError) as exc:
         report["error"] = str(exc)
