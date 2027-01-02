@@ -123,11 +123,23 @@ def normalize(meta, raw):
     return arrays
 
 
-def assess(meta, arrays, urdf):
+def limit_masks(arrays, urdf):
+    """Per-sample checks shared by intake and downstream segmentation."""
     root = ET.fromstring(urdf)
     limits = [root.find(f"joint[@name='{name}']/limit") for name in model.NAMES]
     lo, hi, velocity, effort = np.array([[float(row.get(k)) for k in
                                          ("lower", "upper", "velocity", "effort")] for row in limits]).T
+    q = arrays["q"]
+    masks = {"position_limit": (q < lo - ATOL) | (q > hi + ATOL)}
+    if "dq" in arrays:
+        masks["velocity_limit"] = np.abs(arrays["dq"]) > velocity + ATOL
+    for k in ("tau", "torque_command"):
+        if k in arrays:
+            masks[k + "_limit"] = np.abs(arrays[k]) >= effort - ATOL
+    return masks
+
+
+def assess(meta, arrays, urdf):
     flags = []
     missing = {}
     counts = {}
@@ -144,22 +156,15 @@ def assess(meta, arrays, urdf):
             missing[k] = np.isnan(v).sum(axis=0).tolist()
             flags.append("missing_" + k)
 
-    def flag_limit(key, mask):
+    for key, mask in limit_masks(arrays, urdf).items():
         if mask.any():
             counts[key] = mask.sum(axis=0).tolist()
             flags.append(key)
 
-    q = arrays["q"]
-    flag_limit("position_limit", (q < lo - ATOL) | (q > hi + ATOL))
-    if "dq" in arrays:
-        flag_limit("velocity_limit", np.abs(arrays["dq"]) > velocity + ATOL)
-    for k in ("tau", "torque_command"):
-        if k in arrays:
-            flag_limit(k + "_limit", np.abs(arrays[k]) >= effort - ATOL)
     absent = [name for name in ("dq", "tau") if name not in arrays]
     blockers = [code for code in flags if code not in ("missing_motor_current", "missing_torque_command")]
     return {
-        "kind": meta["kind"], "samples": len(q), "segments": int(arrays["segment"][-1]) + 1,
+        "kind": meta["kind"], "samples": len(arrays["q"]), "segments": int(arrays["segment"][-1]) + 1,
         "period_deviations": int(arrays["jitter"].sum()), "duration_s": float(arrays["time"][-1]),
         "units": {k: UNITS[k] for k in arrays if k in UNITS},
         "missing_by_axis": missing, "limits_by_axis": counts, "warnings": flags,
