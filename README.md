@@ -21,6 +21,10 @@ uv run --locked python -m pytest -q
 
 タスクと進捗は [GitHub Issues](https://github.com/Shu-Yokosawa/inverse-dynamics-lab/issues) で管理する。[全体の進捗 #9](https://github.com/Shu-Yokosawa/inverse-dynamics-lab/issues/9) から各作業の前提と完了条件を確認できる。
 
+## 両手で1つの物体を支える
+
+[OpenArm の共持ち実験](docs/shared-support.md) では、400 g の物体の重心を動かし、左右の支え方と腕の負荷を比べる。`uv run --locked python support_study.py` の最後に表示される `support.html` をブラウザで開くと、重心・配分・内力を切り替えられる。
+
 ## G1 双腕で左右の荷重を同定する
 
 [固定胴体14軸の実験](docs/bimanual.md) では、静止時の保持トルクから左右の追加質量を推定し、左単独・右単独・同時動作でトルク予測を検証する。無荷重時と片手だけに荷重を付けた場合を比較し、左右の取り違えも検査する。

@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>両手でどう支える？｜OpenArm v10</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f5f6;color:#162e40;font:15px/1.7 system-ui,"Noto Sans CJK JP",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1140px;margin:auto;padding:32px 24px}
+header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px}
+h1,h2,p{margin:0}h1{font-size:clamp(24px,4vw,34px);letter-spacing:.02em}h2{font-size:17px}
+small,footer,.note{color:#506577;font-size:13px}
+header small{font-weight:700;letter-spacing:.1em;color:#0b736d}
+section,form{background:white;border:1px solid #dce3e6;border-radius:16px;padding:22px}
+form,.cards{display:grid;gap:16px;margin-top:18px}
+form{grid-template-columns:repeat(3,1fr);padding:16px 22px}
+fieldset{padding:0;margin:0;border:0;min-width:0}
+legend{font-weight:700;font-size:14px;margin-bottom:6px;padding:0}
+fieldset div{display:flex;background:#edf1f4;padding:3px;border-radius:10px}
+label{flex:1;text-align:center;cursor:pointer;position:relative}
+input{position:absolute;opacity:0}
+label span{display:block;font-size:14px;line-height:38px;border-radius:8px}
+input:checked+span{background:#183b53;color:white;font-weight:700}
+input:focus-visible+span{outline:3px solid #ea982e}
+.cards{grid-template-columns:1.32fr 1fr;align-items:start}
+svg{display:block;width:100%;font-size:17px;font-weight:650;overflow:visible}
+.status{background:#fff3df;color:#8b470d;padding:12px 16px;border-radius:10px}
+.status.ok{background:#e0f5ef;color:#006152}
+.status b{font-size:18px}.status p{margin-top:4px;font-size:14px}
+.line{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#moment{white-space:nowrap;font-weight:bold}
+table{width:100%;border-collapse:collapse;margin:12px 0;text-align:right;font-size:14px}
+th,td{padding:7px 4px;border-bottom:1px solid #e8edf0}
+th{font-weight:600;font-size:13px}th:first-child,td:first-child{text-align:left}
+.change{color:#6950a0}.left{color:#00776a}.right{color:#225eb5}
+td span{display:block;background:linear-gradient(90deg,currentColor var(--width),#edf1f3 var(--width));height:4px;border-radius:2px}
+#lesson{border-left:3px solid #8463c0;padding-left:12px;font-size:14px}
+footer{margin:18px 2px}
+@media(max-width:850px){.cards{grid-template-columns:1fr}form{grid-template-columns:1fr;gap:10px}
+main{padding:18px 12px}section,form{padding:15px}.status .line{flex-wrap:wrap}svg{font-size:20px}}
+</style>
+<main>
+<header><h1>両手でどう支える？</h1><small>OPENARM v10　/　静力学</small></header>
+<p>400 g の物体を水平に支える。重心を片側に寄せたまま、支え方を切り替えてみよう。</p>
+<form id="controls">
+<fieldset><legend>① 重心の位置（左端から）</legend><div>
+<label><input type="radio" name="fraction" value="0.25" checked><span>25%</span></label>
+<label><input type="radio" name="fraction" value="0.5"><span>50%</span></label>
+<label><input type="radio" name="fraction" value="0.75"><span>75%</span></label>
+</div></fieldset>
+<fieldset><legend>② 上向きの力の配分</legend><div>
+<label><input type="radio" name="mode" value="equal" checked><span>半分ずつ</span></label>
+<label><input type="radio" name="mode" value="balanced"><span>重心に合わせる</span></label>
+</div></fieldset>
+<fieldset><legend>③ 各手で内向きに押す力</legend><div>
+<label><input type="radio" name="squeeze" value="0" checked><span>0 N</span></label>
+<label><input type="radio" name="squeeze" value="2"><span>2 N</span></label>
+<label><input type="radio" name="squeeze" value="4"><span>4 N</span></label>
+</div></fieldset>
+</form>
+<div class="cards">
+<section>
+<div class="line"><h2>物体に働く力</h2><span id="span" class="note"></span></div>
+<svg viewBox="0 0 530 285" role="img" aria-label="両端で上向きに支え、重心には下向きの重力が働く。紫は内力。">
+<defs>
+<pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="10" cy="10" r="1" fill="#d5dfe6"/></pattern>
+</defs>
+<rect x="0" width="530" height="275" fill="url(#grid)"/>
+<rect x="62" y="119" width="406" height="32" rx="6" fill="#dce5ec" stroke="#a4b7c6"/>
+<path d="M265 114v42" stroke="#8297a8" stroke-dasharray="3 3"/>
+<g text-anchor="middle" fill="#162e40">
+<g fill="#00776a"><circle cx="65" cy="135" r="7"/><path id="upL"/><text id="leftN" x="65"/><text x="65" y="181">左手</text></g>
+<g fill="#225eb5"><circle cx="465" cy="135" r="7"/><path id="upR"/><text id="rightN" x="465"/><text x="465" y="181">右手</text></g>
+<g fill="#7651ae"><path id="inL"/><path id="inR"/></g>
+<g id="center" fill="#b04c17"><text y="105">重心</text><circle cy="135" r="7"/>
+<path d="M-3 135h6v70.328h6l-9 16-9-16h6Z"/><text y="250">重力 3.924 N</text></g>
+</g>
+</svg>
+<div class="status" id="status" aria-live="polite">
+<div class="line"><b id="balance"></b><span id="moment"></span></div>
+<p id="why"></p>
+</div>
+<p class="note" style="margin-top:12px">緑と青は各手の支持力、紫は両手が押し合う内力。矢印は力の大きさを表す。物体は初期姿勢で表示。</p>
+</section>
+<section>
+<h2>腕に必要な保持トルク</h2>
+<p class="note">腕の自重を含む符号付きの値（N·m）。棒の長さは絶対値。右端は内力を 0 N にした場合との差の絶対値。</p>
+<table>
+<thead><tr><th>関節</th><th class="left">左腕</th><th class="right">右腕</th><th class="change">変化 左 / 右</th></tr></thead>
+<tbody id="joints"></tbody>
+</table>
+<p id="lesson"></p>
+</section>
+</div>
+<footer>固定胴体・理想的な2点支持。各支持点は力だけを伝える。滑り、指の接触、実際の動きは評価していない。</footer>
+</main>
+<script>
+const {config, trials} = /*RESULTS*/;
+const el = id => document.getElementById(id);
+const scale = Math.max(...trials.flatMap(t => t.tau_Nm.map(Math.abs)));
+const span = Math.hypot(...config.tcp_m[0].map((x,i)=>x-config.tcp_m[1][i]));
+el("span").textContent = "支点間 " + span.toFixed(3) + " m";
+function render(){
+  const form = new FormData(el("controls"));
+  const f = Number(form.get("fraction")), s = Number(form.get("squeeze"));
+  const pick = force => trials.find(t => t.fraction===f && t.mode===form.get("mode") && t.squeeze_N===force);
+  const row = pick(s), base = pick(0);
+  for(const [i,x,side,label] of [[0,65,"L","leftN"],[1,465,"R","rightN"]]){
+    const force = row.hands_N[i][2], y = 135 - 22*force;
+    el("up"+side).setAttribute("d","M"+x+" "+y+"l9 14h-6V135h-6V"+(y+14)+"h-6Z");
+    el(label).setAttribute("y",y-10);
+    el(label).textContent=force.toFixed(3)+" N";
+    const inward = el("in"+side);
+    inward.setAttribute("transform","translate("+x+" 135) scale("+(i ? -1 : 1)+" 1)");
+    inward.setAttribute("d",s ? "M0 -3H"+(s*22-14)+"v-6l14 9-14 9v-6H0Z" : "");
+  }
+  el("center").setAttribute("transform","translate("+(65+400*f)+" 0)");
+  const moment=Math.hypot(...row.moment_Nm), balanced=moment<1e-6;
+  el("status").classList.toggle("ok",balanced);
+  el("balance").textContent=balanced ? "力も回転も釣り合う" : (f<.5?"左":"右")+"側が下がる向き";
+  el("moment").textContent="モーメント "+moment.toFixed(3)+" N·m";
+  el("why").textContent=balanced ? (f===.5 ? "重心が中央なら半分ずつで水平を保てる。重心をずらして比べよう。" : "重心に近い手が重さの75%を支える。両手の回転させる効果が打ち消し合う。") : "上向きの力の合計は重力と同じ。それでも、重心から遠い手の方が物体を回す効果が大きい。";
+  const delta=row.tau_Nm.map((v,i)=>Math.abs(v-base.tau_Nm[i]));
+  function cell(i,cls){
+    const t=row.tau_Nm[i], w=100*Math.abs(t)/scale;
+    return '<td class="'+cls+'">'+(Math.abs(t)<.0005 ? 0 : t).toFixed(3)+'<span style="--width:'+w+'%"></span></td>';
+  }
+  el("joints").innerHTML=Array.from({length:7},(_,i)=>'<tr><td>J'+(i+1)+'</td>'+cell(i,"left")+cell(i+7,"right")+'<td class="change">'+delta[i].toFixed(3)+' / '+delta[i+7].toFixed(3)+'</td></tr>').join("");
+  el("lesson").textContent=s ? "押し合う力は物体の合力もモーメントも変えない。一方、関節トルクは最大 "+Math.max(...delta).toFixed(3)+" N·m 変わった。" : "内向きに押す力を 4 N にしてみよう。物体の釣り合いと腕への負荷はどう変わる？";
+}
+el("controls").addEventListener("change",render);
+render();
+</script>
+</html>
