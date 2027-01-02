@@ -13,6 +13,8 @@ OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 uv run --locked python openarm_study.py
 
 [生成器](../openarm_model.py) の `prepare()` は修正版のハッシュと慣性を検査して固定指の URDF を返す。CLI の出力は `.cache/openarm/v10.urdf`。上流版は静的な比較資料として扱う。[検証器](../openarm_study.py) は `scoring/openarm-<id>/report.json` に版ごとの判定と数値を残す。終了コードは修正版が合格すると0、試験未完了なら1、完了して修正版が不合格なら2となる。
 
+このモデルに手先荷重を追加して角度とトルクを検証するには、[双腕の荷重同定と動作試験](openarm-payload.md) を参照。
+
 ## 出所と変更
 
 | 版 | リポジトリとコミット | 展開済みファイル |

@@ -1,9 +1,10 @@
-"""Compare simultaneous and single-arm G1 motion under unilateral payloads."""
+"""Compare simultaneous and single-arm motion under unilateral payloads."""
 
 import json
 import subprocess
 import sys
 import tempfile
+from dataclasses import dataclass
 from hashlib import sha256
 from pathlib import Path
 
@@ -25,16 +26,43 @@ MOTIONS = (*trial.SIDES, "both")
 TORQUE_TOL = 1e-6
 
 
-def train(folder, nominal, plant, deadline):
-    poses = np.column_stack((com_study.POSES[::-1] * trial.MIRROR, com_study.POSES))
+@dataclass
+class Setup:
+    models: dict
+    names: list
+    poses: np.ndarray
+    targets: dict
+    frames: tuple
+    offset: tuple
+    kp: tuple | None = None
+    kd: tuple | None = None
+
+    def loaded(self, mode, masses):
+        return trial.loaded(self.models[mode], masses, frames=self.frames, offset=self.offset)
+
+
+def g1_setup():
+    return Setup({mode: bimanual_model.prepare(mode) for mode in MOTIONS},
+                 bimanual_model.names(),
+                 np.column_stack((com_study.POSES[::-1] * trial.MIRROR, com_study.POSES)),
+                 {motion: trial.reference(motion) for motion in MOTIONS},
+                 ("left_rubber_hand", "right_rubber_hand"), (0.08, 0., 0.))
+
+
+def train(folder, nominal, plant, deadline, *, setup=None):
+    if setup is None:
+        setup = g1_setup()
+    poses = setup.poses
     tau = com_study.holding_torque(plant, poses)
     if np.any(np.abs(tau) > pin.buildModelFromXML(nominal.decode()).effortLimit):
         raise ValueError("excessive static torque")
     path = folder / "static.npz"
-    np.savez(path, q=poses, tau=tau, names=bimanual_model.names())
+    np.savez(path, q=poses, tau=tau, names=setup.names)
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         (root / "nominal.urdf").write_bytes(nominal)
+        (root / "mount.json").write_text(json.dumps(
+            {"frames": setup.frames, "offset": setup.offset}, allow_nan=False))
         (root / "static.npz").write_bytes(path.read_bytes())
         (root / "bimanual_fit.py").write_bytes(loop.read_regular(loop.ROOT, "bimanual_fit.py"))
         result = subprocess.run(
@@ -83,14 +111,14 @@ def rmse(x):
     return float(np.sqrt(np.mean(x**2)))
 
 
-def evaluate(nominal, plant, fitted, singles, obs, target):
+def evaluate(nominal, plant, fitted, singles, obs, target, *, detailed=False):
     actual = obs["tau"]
     independent = np.column_stack([predict(singles[s], obs, trial.AXES[s]) for s in trial.SIDES])
     full = predict(plant, obs)
     mujoco = inverse(plant, obs)
     nominal_err = predict(nominal, obs) - actual
     fit_err = predict(fitted, obs) - actual
-    return {
+    result = {
         "engine_max_Nm": maximum(full - mujoco),
         "single_max_Nm": maximum(full - independent),
         "applied_max_Nm": maximum(full - actual),
@@ -102,6 +130,15 @@ def evaluate(nominal, plant, fitted, singles, obs, target):
                      "peak_Nm": maximum(actual[:, axes])}
                  for s, axes in trial.AXES.items()},
     }
+    if detailed:
+        result.update(
+            motion_nominal_Nm=rmse(nominal_err[c3.HOLD:]),
+            motion_fitted_Nm=rmse(fit_err[c3.HOLD:]),
+            peak_velocity_rad_s=np.abs(obs["dq"]).max(axis=0).tolist(),
+            peak_torque_Nm=np.abs(actual).max(axis=0).tolist(),
+            clipped_by_axis=(obs["tau_requested"] != actual).sum(axis=0).tolist(),
+        )
+    return result
 
 
 def faults(fitted, wrong_mount, obs):
@@ -125,7 +162,7 @@ def faults(fitted, wrong_mount, obs):
     return errors
 
 
-def independence(trials):
+def independence(trials, *, detailed=False):
     comparisons = {}
     for load in LOADS:
         both = trials[load, "both"]
@@ -139,10 +176,13 @@ def independence(trials):
             difference = trials[load, motion]["tau"] - trials["empty", motion]["tau"]
             comparisons[load][motion + "_opposite_Nm"] = maximum(difference[:, trial.AXES[other]])
             comparisons[load][motion + "_loaded_Nm"] = maximum(difference[:, trial.AXES[load]])
+            if detailed:
+                angle = trials[load, motion]["q"] - trials["empty", motion]["q"]
+                comparisons[load][motion + "_opposite_rad"] = maximum(angle[:, trial.AXES[other]])
     return comparisons
 
 
-def summarize(rows, comparisons, training):
+def summarize(rows, comparisons, training, *, detailed=False):
     if (len(rows) != 9 or {(r["load"], r["motion"]) for r in rows}
             != {(load, motion) for load in LOADS for motion in MOTIONS}):
         raise ValueError("incomplete bimanual matrix")
@@ -155,41 +195,51 @@ def summarize(rows, comparisons, training):
         if load != "empty":
             passed &= all(group[m + "_opposite_Nm"] <= 1e-8 and group[m + "_loaded_Nm"] > 1e-3
                           for m in MOTIONS)
+            if detailed:
+                passed &= all(group[m + "_opposite_rad"] <= 1e-8 for m in MOTIONS)
     for row in rows:
         delta = row["fitted_rmse_Nm"] - row["nominal_rmse_Nm"]
         passed &= (delta <= TORQUE_TOL if row["load"] == "empty" else delta < 0)
+        if detailed:
+            delta = row["motion_fitted_Nm"] - row["motion_nominal_Nm"]
+            passed &= (delta <= TORQUE_TOL if row["load"] == "empty" else delta < 0)
+            passed &= row["clipped_steps"] == 0
     return {"passed": passed, "mass_error_kg": mass_error, **errors}
 
 
 def experiment(folder, report, deadline):
-    models = {mode: bimanual_model.prepare(mode) for mode in MOTIONS}
-    nominal = models["both"]
-    report["model_sha256"] = {k: sha256(v).hexdigest() for k, v in models.items()}
+    run_matrix(folder, report, deadline, g1_setup())
+
+
+def run_matrix(folder, report, deadline, setup, *, detailed=False):
+    nominal = setup.models["both"]
+    report["model_sha256"] = {k: sha256(v).hexdigest() for k, v in setup.models.items()}
     training, trials = {}, {}
     report["training"] = training
     for load, truth in LOADS.items():
         root = folder / load
         root.mkdir()
-        plant = trial.loaded(nominal, truth)
-        training[load] = train(root, nominal, plant, deadline)
-        fitted = trial.loaded(nominal, training[load]["mass_kg"])
-        singles = {s: trial.loaded(models[s], truth) for s in trial.SIDES}
+        plant = setup.loaded("both", truth)
+        training[load] = train(root, nominal, plant, deadline, setup=setup)
+        fitted = setup.loaded("both", training[load]["mass_kg"])
+        singles = {s: setup.loaded(s, truth) for s in trial.SIDES}
         for motion in MOTIONS:
             report["current"] = f"{load}-{motion}"
             loop.remaining(deadline)
-            targets = trial.reference(motion)
-            obs = trial.simulate(plant, fitted, targets)
+            targets = setup.targets[motion]
+            obs = trial.simulate(plant, fitted, targets, names=setup.names, kp=setup.kp, kd=setup.kd)
             trials[load, motion] = obs
             path = root / f"{motion}.npz"
             np.savez(path, **obs, q_ref=targets[0], dq_ref=targets[1], ddq_ref=targets[2])
             report["trials"].append({"load": load, "motion": motion, "sha256": digest(path),
-                                     **evaluate(nominal, plant, fitted, singles, obs, targets[0])})
+                                     **evaluate(nominal, plant, fitted, singles, obs, targets[0],
+                                                detailed=detailed)})
         if load == "left":
-            wrong = trial.loaded(nominal, training[load]["mass_kg"][::-1])
+            wrong = setup.loaded("both", training[load]["mass_kg"][::-1])
             report["fault_max_Nm"] = faults(fitted, wrong, trials[load, "both"])
     report.pop("current")
-    report["independence"] = independence(trials)
-    report["summary"] = summarize(report["trials"], report["independence"], training)
+    report["independence"] = independence(trials, detailed=detailed)
+    report["summary"] = summarize(report["trials"], report["independence"], training, detailed=detailed)
     report["results_sha256"] = loop.fingerprint([report[k] for k in (
         "model_sha256", "training", "trials", "fault_max_Nm", "independence", "summary")])
     loop.remaining(deadline)

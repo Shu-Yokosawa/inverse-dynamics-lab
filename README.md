@@ -37,6 +37,14 @@ uv run --locked python openarm_model.py
 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 uv run --locked python openarm_study.py
 ```
 
+## OpenArm v10 で左右の荷重を推定する
+
+[双腕の荷重同定と動作試験](docs/openarm-payload.md) では、左右の手先に取り付けた球の質量を静止8姿勢から推定する。G1 と共通の手順で単独・同時動作のトルクを予測し、片手の荷重変更が反対腕に影響するかを調べる。
+
+```bash
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 uv run --locked python openarm_payload.py
+```
+
 ## 多軸回転から手先の慣性テンソルを推定する
 
 [慣性6成分の同定と物理整合性の検査](docs/payload-inertia.md) では、静止姿勢から推定した質量・重心を固定し、球と直方体の回転運動から慣性を推定する。保存した推定値を URDF に反映し、別の軌道で検証する。半陰的 Euler の記録では、次の速度サンプルを使う前進差分を `--alignment` で確認できる。
