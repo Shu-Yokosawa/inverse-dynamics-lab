@@ -1,0 +1,13 @@
+{
+  "license_sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+  "upstream": {
+    "revision": "e1e52ce9853650346c0ce047dd371a7fefcbf284",
+    "expanded_sha256": "175336bad09d21b1da9d1fa083f9f7075775df53f945b63b8ec1e00ce910bc76",
+    "fixed_sha256": "61f0607b058e5aed332e943dce35e28d85939f0b5200a209d17f1ad107d49f53"
+  },
+  "corrected": {
+    "revision": "53e914a982bcafa8af8901e7dd8be94936d651b0",
+    "expanded_sha256": "a7e71e20224be2ee3c610598b9a9277405f164c24ac64baeaca2f122bb5a5611",
+    "fixed_sha256": "479f576d671dc22bf8a8fb33d7c7fbca62e6497db129c5da851d75a1c5c94cb5"
+  }
+}

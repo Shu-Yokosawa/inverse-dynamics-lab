@@ -28,6 +28,15 @@ uv run --locked python bimanual_model.py --mode both
 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 uv run --locked python bimanual_study.py
 ```
 
+## OpenArm v10 の双腕モデルを検証する
+
+[OpenArm のモデル生成と照合](docs/openarm.md) では、固定リンクを統合する前に各リンクの慣性を検査し、物理条件を満たす版で左右14軸の位置限界、手先座標、重力・動的トルクを MuJoCo と Pinocchio で比較する。展開済み URDF を同梱しているため、ROS や隣接ワークスペースは不要。
+
+```bash
+uv run --locked python openarm_model.py
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 uv run --locked python openarm_study.py
+```
+
 ## 多軸回転から手先の慣性テンソルを推定する
 
 [慣性6成分の同定と物理整合性の検査](docs/payload-inertia.md) では、静止姿勢から推定した質量・重心を固定し、球と直方体の回転運動から慣性を推定する。保存した推定値を URDF に反映し、別の軌道で検証する。半陰的 Euler の記録では、次の速度サンプルを使う前進差分を `--alignment` で確認できる。
@@ -161,7 +170,7 @@ cat "scoring/${out##*/}/diagnostics.json"
 
 - Python、NumPy、SciPy、pytest を基本とし、M0 で Python と依存パッケージの動作する組合せを固定する。初期実験には GPU や ROS 環境を要求しない。
 - [MuJoCo](https://mujoco.readthedocs.io/en/stable/python.html) が仮想実機と順動力学再生を担い、[Pinocchio](https://gepettoweb.laas.fr/doc/stack-of-tasks/pinocchio/devel/doxygen-html/namespacepinocchio.html) が逆動力学と回帰行列を担う。共通の URDF から両者を作り、変換誤差を同定前に検出する。
-- 手元の `openarm_gazebo` は ROS 2 Jazzy / Gazebo Harmonic の双腕検証に使える。参照した [OpenArm 記述の修正版](https://github.com/Shu-Yokosawa/openarm_description/tree/53e914a982bcafa8af8901e7dd8be94936d651b0) は指の慣性に修正がある。採用時に [上流](https://github.com/enactic/openarm_description) との差分を確認し、展開後の URDF もハッシュで固定する。隣のディレクトリがなくても再現できるようにする。
+- OpenArm v10 は[上流版と指の慣性修正版](docs/openarm.md) の展開条件とハッシュを固定する。手元の `openarm_gazebo` は ROS 2 Jazzy / Gazebo Harmonic の双腕検証にも使える。
 - 確認した `openarm_gazebo` の `openarm_gz.ros2_control.xacro` は腕の位置指令と位置・速度状態を扱う。現状で比較できるのは主に運動学と位置応答。トルク比較には別途、入出力経路と単位の検証が必要になる。
 
 ## 実験と開発の進め方

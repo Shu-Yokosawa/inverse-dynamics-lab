@@ -1,3 +1,5 @@
 models/g1/*.urdf -text whitespace=cr-at-eol
 models/g1/LICENSE -text
 models/g1/*.csv text eol=lf
+models/openarm/*.urdf text eol=lf
+models/openarm/LICENSE.txt -text
