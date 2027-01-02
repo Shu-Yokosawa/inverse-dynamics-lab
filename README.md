@@ -25,6 +25,8 @@ uv run --locked python -m pytest -q
 
 [OpenArm の共持ち実験](docs/shared-support.md) では、400 g の物体の重心を動かし、左右の支え方と腕の負荷を比べる。`uv run --locked python support_study.py` の最後に表示される `support.html` をブラウザで開くと、重心・配分・内力を切り替えられる。
 
+続く[持ち上げの制御比較](docs/lift.md)では、片端に力を受けた物体の高さと傾きを調べる。`uv run --locked python lift_study.py` が出力する `lift.html` で2方式の動きと支持力を同時に再生できる。
+
 ## G1 双腕で左右の荷重を同定する
 
 [固定胴体14軸の実験](docs/bimanual.md) では、静止時の保持トルクから左右の追加質量を推定し、左単独・右単独・同時動作でトルク予測を検証する。無荷重時と片手だけに荷重を付けた場合を比較し、左右の取り違えも検査する。
