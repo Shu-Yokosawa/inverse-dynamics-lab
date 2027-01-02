@@ -174,6 +174,12 @@ def assess(meta, arrays, urdf):
 
 def inspect(directory):
     """Return a summary and arrays. Hash exactly the two byte streams that were parsed."""
+    report, arrays, _, _ = inspect_source(directory)
+    return report, arrays
+
+
+def inspect_source(directory):
+    """Also expose the matching metadata and CSV snapshot for calibration diagnostics."""
     try:
         inputs = {k: loop.read_regular(directory, k) for k in ("metadata.json", "samples.csv")}
         meta = json.loads(inputs["metadata.json"].decode("utf-8"), object_pairs_hook=_unique)
@@ -195,7 +201,7 @@ def inspect(directory):
                         ("log_intake.py", "log_samples.py", "openarm_model.py", "experiment_loop.py")},
     }
     report["transform_sha256"] = loop.fingerprint(report["transform"])
-    return report, arrays
+    return report, arrays, meta, inputs["samples.csv"]
 
 
 def save(directory, root):
